@@ -97,7 +97,7 @@ class PluginDistributionContracts(unittest.TestCase):
         self.assertIn("--target-dir tool-adapters/target", PLUGIN_WORKFLOW)
         self.assertIn("./tool-adapters/scripts/package-plugin.ps1", PLUGIN_WORKFLOW)
         self.assertIn("tool-adapters/scripts/package-plugin.sh", PLUGIN_WORKFLOW)
-        self.assertIn("macos-14", PLUGIN_WORKFLOW)
+        self.assertIn("macos-latest", PLUGIN_WORKFLOW)
         self.assertIn("aarch64-apple-darwin", PLUGIN_WORKFLOW)
         self.assertIn("actions/download-artifact@v4", PLUGIN_WORKFLOW)
         self.assertIn("tool-adapters/dist/plugins/", PLUGIN_WORKFLOW)
@@ -117,7 +117,7 @@ class PluginDistributionContracts(unittest.TestCase):
         self.assertIn("cargo test --locked --manifest-path tool-adapters/Cargo.toml --lib", PLUGIN_CI)
         self.assertIn("--bins", PLUGIN_CI)
         self.assertIn("PIPIT_PLUGIN_VERSION: 0.0.0-ci", PLUGIN_CI)
-        self.assertIn("macos-14", PLUGIN_CI)
+        self.assertIn("macos-latest", PLUGIN_CI)
         self.assertIn("aarch64-apple-darwin", PLUGIN_CI)
         self.assertIn("bash tool-adapters/scripts/package-plugin.sh", PLUGIN_CI)
         for tool in TOOLS:
