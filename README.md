@@ -17,3 +17,7 @@ bash tool-adapters/scripts/package-plugin.sh --tool putty --version 1.2.3
 ```
 
 产物位于 `tool-adapters/dist/plugins/`。推送 `plugin-<tool>-v<version>` 标签触发发布；手动触发只构建 Artifact。CI 见 `.github/workflows/plugin-ci.yml`。
+
+## 许可协议
+
+本项目基于 MIT License 开源，详见 [`LICENSE`](LICENSE)。
