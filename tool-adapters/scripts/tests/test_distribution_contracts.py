@@ -21,6 +21,7 @@ POWERSHELL = shutil.which("pwsh") or shutil.which("powershell")
 PLUGIN_WORKFLOW = (REPO_ROOT / ".github/workflows/plugin-release.yml").read_text(encoding="utf-8-sig")
 PLUGIN_CI = (REPO_ROOT / ".github/workflows/plugin-ci.yml").read_text(encoding="utf-8-sig")
 PACKAGE_PLUGIN = (PLUGIN_ROOT / "scripts/package-plugin.ps1").read_text(encoding="utf-8-sig")
+PACKAGE_PLUGIN_SH = (PLUGIN_ROOT / "scripts/package-plugin.sh").read_text(encoding="utf-8-sig")
 PACKAGE_PLUGIN_PY = (PLUGIN_ROOT / "scripts/package-plugin.py").read_text(encoding="utf-8-sig")
 CARGO = (PLUGIN_ROOT / "Cargo.toml").read_text(encoding="utf-8-sig")
 TOOLS = ("xshell", "putty", "winscp", "filezilla", "xftp")
@@ -71,6 +72,14 @@ def native_fixture() -> bytes:
     return bytes(data)
 
 
+def macos_fixture() -> bytes:
+    data = bytearray(256)
+    data[:4] = b"\xcf\xfa\xed\xfe"
+    struct.pack_into("<I", data, 4, 0x0100000C)
+    struct.pack_into("<I", data, 12, 2)
+    return bytes(data)
+
+
 class PluginDistributionContracts(unittest.TestCase):
     def test_release_workflow_has_no_signing_and_manual_dispatch_is_artifact_only(self):
         on_block = PLUGIN_WORKFLOW.split("permissions:", 1)[0]
@@ -83,12 +92,16 @@ class PluginDistributionContracts(unittest.TestCase):
         self.assertRegex(PLUGIN_WORKFLOW, r"(?m)^\s*make_latest:\s*['\"]false['\"]\s*$")
         self.assertIn("if: github.event_name == 'push'", PLUGIN_WORKFLOW)
         self.assertIn("actions/upload-artifact@v4", PLUGIN_WORKFLOW)
-        self.assertIn("PIPIT_PLUGIN_VERSION: ${{ steps.plugin.outputs.version }}", PLUGIN_WORKFLOW)
+        self.assertIn("PIPIT_PLUGIN_VERSION: ${{ needs.resolve.outputs.version }}", PLUGIN_WORKFLOW)
         self.assertIn("cargo test --locked --manifest-path tool-adapters/Cargo.toml --lib", PLUGIN_WORKFLOW)
         self.assertIn("--target-dir tool-adapters/target", PLUGIN_WORKFLOW)
         self.assertIn("./tool-adapters/scripts/package-plugin.ps1", PLUGIN_WORKFLOW)
+        self.assertIn("tool-adapters/scripts/package-plugin.sh", PLUGIN_WORKFLOW)
+        self.assertIn("macos-14", PLUGIN_WORKFLOW)
+        self.assertIn("aarch64-apple-darwin", PLUGIN_WORKFLOW)
+        self.assertIn("actions/download-artifact@v4", PLUGIN_WORKFLOW)
         self.assertIn("tool-adapters/dist/plugins/", PLUGIN_WORKFLOW)
-        self.assertIn("README.md", PLUGIN_WORKFLOW)
+        self.assertIn(".pipit-plugin", PLUGIN_WORKFLOW)
         self.assertNotIn("PIPIT_PLUGIN_SIGNING_KEY", PLUGIN_WORKFLOW)
         self.assertNotIn("PIPIT_PLUGIN_ED25519_KEY", PLUGIN_WORKFLOW)
         self.assertNotIn("secrets.", PLUGIN_WORKFLOW)
@@ -104,6 +117,9 @@ class PluginDistributionContracts(unittest.TestCase):
         self.assertIn("cargo test --locked --manifest-path tool-adapters/Cargo.toml --lib", PLUGIN_CI)
         self.assertIn("--bins", PLUGIN_CI)
         self.assertIn("PIPIT_PLUGIN_VERSION: 0.0.0-ci", PLUGIN_CI)
+        self.assertIn("macos-14", PLUGIN_CI)
+        self.assertIn("aarch64-apple-darwin", PLUGIN_CI)
+        self.assertIn("bash tool-adapters/scripts/package-plugin.sh", PLUGIN_CI)
         for tool in TOOLS:
             self.assertIn(tool, PLUGIN_CI)
         self.assertIn("./tool-adapters/scripts/package-plugin.ps1 -Tool $pluginTool -Version '0.0.0-ci'", PLUGIN_CI)
@@ -197,6 +213,9 @@ class PluginDistributionContracts(unittest.TestCase):
         self.assertIn("$env:PIPIT_PLUGIN_VERSION = $Version", PACKAGE_PLUGIN)
         self.assertIn(".VersionInfo.ProductVersion", PACKAGE_PLUGIN)
         self.assertIn("$pluginManifest = Join-Path $pluginRepoRoot 'Cargo.toml'", PACKAGE_PLUGIN)
+        self.assertIn("--platform macos", PACKAGE_PLUGIN_SH)
+        self.assertIn('TARGET="${ARCHITECTURE}-apple-darwin"', PACKAGE_PLUGIN_SH)
+        self.assertIn("PLATFORMS = (\"windows\", \"macos\")", PACKAGE_PLUGIN_PY)
         self.assertNotIn("PIPIT_PLUGIN_SIGNING_KEY", PACKAGE_PLUGIN)
         self.assertNotIn("PIPIT_PLUGIN_ED25519_KEY", PACKAGE_PLUGIN)
         self.assertNotIn("TestKey", PACKAGE_PLUGIN)
@@ -231,6 +250,23 @@ class PluginDistributionContracts(unittest.TestCase):
                     self.assertEqual(manifest["purpose"], "ssh" if tool in TOOLS[:2] else "sftp")
                     self.assertEqual(manifest["executable"], f"pipit-{tool}.exe")
                 self.assertTrue(output.with_name(output.name + ".sha256").exists())
+
+    def test_macos_manifest_and_package_layout(self):
+        with tempfile.TemporaryDirectory(prefix="pipit distribution ") as temporary:
+            root = Path(temporary)
+            executable = root / "pipit-putty"
+            executable.write_bytes(macos_fixture())
+            output = root / "putty.pipit-plugin"
+            package_plugin.build_package(
+                "putty", "1.2.3", "aarch64", executable, output, platform="macos"
+            )
+            with zipfile.ZipFile(output) as archive:
+                self.assertEqual(archive.namelist(), ["manifest.json", "pipit-putty"])
+                manifest = json.loads(archive.read("manifest.json"))
+                self.assertEqual(manifest["tool_id"], "putty")
+                self.assertEqual(manifest["executable"], "pipit-putty")
+                self.assertEqual(archive.getinfo("pipit-putty").external_attr >> 16, 0o100755)
+            self.assertTrue(output.with_name(output.name + ".sha256").exists())
 
 
 if __name__ == "__main__":

@@ -14,9 +14,23 @@ permissions:
   contents: read
 
 jobs:
-  build-all-adapters:
-    name: Test and build all five adapters
-    runs-on: windows-latest
+  build:
+    name: Build ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x86_64
+            os: windows-latest
+            platform: windows
+            architecture: x86_64
+            target: x86_64-pc-windows-msvc
+          - name: macOS arm64
+            os: macos-14
+            platform: macos
+            architecture: aarch64
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -24,7 +38,7 @@ jobs:
       - name: Install Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-pc-windows-msvc
+          targets: ${{ matrix.target }}
 
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
@@ -39,18 +53,27 @@ jobs:
       - name: Test the independent launcher library
         run: cargo test --locked --manifest-path tool-adapters/Cargo.toml --lib
 
-      - name: Build all five adapters with the CI version resource
+      - name: Build and package all five Windows adapters
+        if: matrix.platform == 'windows'
         shell: pwsh
         env:
           PIPIT_PLUGIN_VERSION: 0.0.0-ci
-        run: cargo build --release --locked --manifest-path tool-adapters/Cargo.toml --target x86_64-pc-windows-msvc --target-dir tool-adapters/target --bins
-
-      - name: Package all five unsigned adapters
-        shell: pwsh
         run: |
+          cargo build --release --locked --manifest-path tool-adapters/Cargo.toml --target ${{ matrix.target }} --target-dir tool-adapters/target --bins
           foreach ($pluginTool in 'xshell', 'putty', 'winscp', 'filezilla', 'xftp') {
             ./tool-adapters/scripts/package-plugin.ps1 -Tool $pluginTool -Version '0.0.0-ci' -Architecture x86_64 -SkipBuild
           }
+
+      - name: Build and package all five macOS adapters
+        if: matrix.platform == 'macos'
+        shell: bash
+        env:
+          PIPIT_PLUGIN_VERSION: 0.0.0-ci
+        run: |
+          cargo build --release --locked --manifest-path tool-adapters/Cargo.toml --target ${{ matrix.target }} --target-dir tool-adapters/target --bins
+          for pluginTool in xshell putty winscp filezilla xftp; do
+            bash tool-adapters/scripts/package-plugin.sh --tool "$pluginTool" --version '0.0.0-ci' --architecture '${{ matrix.architecture }}' --skip-build
+          done
 
       - name: Run distribution contract tests
         run: python -m unittest discover -s tool-adapters/scripts/tests -p "test_*.py"

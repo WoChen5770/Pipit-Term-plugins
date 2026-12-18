@@ -4,17 +4,21 @@ pub mod args;
 #[cfg(windows)]
 mod windows;
 
+#[cfg(any(windows, test))]
 use std::path::Path;
 
 use pipit_core::external_tools::{ToolId, ToolResultCode};
+#[cfg(test)]
+use pipit_plugin_ipc::APP_EXECUTABLE_NAME;
+#[cfg(any(windows, test))]
 use pipit_plugin_ipc::{
-    APP_EXECUTABLE_NAME, HandoffError, ToolLayout, read_plugin_state,
-    tool_layout_from_executable,
+    HandoffError, ToolLayout, read_plugin_state, tool_layout_from_executable,
 };
 use zeroize::{Zeroize, Zeroizing};
 
 /// Validate the fixed installation layout and enabled state before any local
 /// connection or cold start. Unreadable state is never treated as enabled.
+#[cfg(any(windows, test))]
 pub(crate) fn validate_plugin_state(
     tool: ToolId,
     executable: &Path,

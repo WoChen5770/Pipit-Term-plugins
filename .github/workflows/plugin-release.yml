@@ -28,22 +28,13 @@ permissions:
   contents: read
 
 jobs:
-  package:
+  resolve:
+    name: Resolve one tool and independent version
     runs-on: windows-latest
-    environment: plugin-release
-    permissions:
-      contents: write
+    outputs:
+      tool: ${{ steps.plugin.outputs.tool }}
+      version: ${{ steps.plugin.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: 'tool-adapters'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
       - name: Resolve one tool and independent version
         id: plugin
         shell: pwsh
@@ -76,35 +67,108 @@ jobs:
           }
           "tool=$pluginTool" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "version=$pluginVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x86_64
+            os: windows-latest
+            platform: windows
+            arch_label: x86_64
+            architecture: x86_64
+            target: x86_64-pc-windows-msvc
+          - name: macOS arm64
+            os: macos-14
+            platform: macos
+            arch_label: arm64
+            architecture: aarch64
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'tool-adapters'
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
       - name: Test the independently built launcher library
         run: cargo test --locked --manifest-path tool-adapters/Cargo.toml --lib
-      - name: Build only the requested plugin
+
+      - name: Build the requested Windows plugin
+        if: matrix.platform == 'windows'
         shell: pwsh
         env:
-          PLUGIN_TOOL: ${{ steps.plugin.outputs.tool }}
-          PIPIT_PLUGIN_VERSION: ${{ steps.plugin.outputs.version }}
-        run: cargo build --release --locked --manifest-path tool-adapters/Cargo.toml --target x86_64-pc-windows-msvc --target-dir tool-adapters/target --bin "pipit-$env:PLUGIN_TOOL"
-      - name: Package the independently built plugin
+          PLUGIN_TOOL: ${{ needs.resolve.outputs.tool }}
+          PIPIT_PLUGIN_VERSION: ${{ needs.resolve.outputs.version }}
+        run: cargo build --release --locked --manifest-path tool-adapters/Cargo.toml --target ${{ matrix.target }} --target-dir tool-adapters/target --bin "pipit-$env:PLUGIN_TOOL"
+
+      - name: Package the requested Windows plugin
+        if: matrix.platform == 'windows'
         shell: pwsh
-        run: ./tool-adapters/scripts/package-plugin.ps1 -Tool '${{ steps.plugin.outputs.tool }}' -Version '${{ steps.plugin.outputs.version }}' -SkipBuild
+        run: ./tool-adapters/scripts/package-plugin.ps1 -Tool '${{ needs.resolve.outputs.tool }}' -Version '${{ needs.resolve.outputs.version }}' -Architecture x86_64 -SkipBuild
+
+      - name: Build the requested macOS plugin
+        if: matrix.platform == 'macos'
+        shell: bash
+        env:
+          PLUGIN_TOOL: ${{ needs.resolve.outputs.tool }}
+          PIPIT_PLUGIN_VERSION: ${{ needs.resolve.outputs.version }}
+        run: cargo build --release --locked --manifest-path tool-adapters/Cargo.toml --target ${{ matrix.target }} --target-dir tool-adapters/target --bin "pipit-$PLUGIN_TOOL"
+
+      - name: Package the requested macOS plugin
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: bash tool-adapters/scripts/package-plugin.sh --tool '${{ needs.resolve.outputs.tool }}' --version '${{ needs.resolve.outputs.version }}' --architecture '${{ matrix.architecture }}' --skip-build
+
       - name: Upload the packaged plugin artifact
         uses: actions/upload-artifact@v4
         with:
-          name: plugin-package
+          name: plugin-${{ matrix.platform }}-${{ matrix.architecture }}
           path: |
-            tool-adapters/dist/plugins/pipit-${{ steps.plugin.outputs.tool }}-${{ steps.plugin.outputs.version }}-windows-x86_64.pipit-plugin
-            tool-adapters/dist/plugins/pipit-${{ steps.plugin.outputs.tool }}-${{ steps.plugin.outputs.version }}-windows-x86_64.pipit-plugin.sha256
+            tool-adapters/dist/plugins/pipit-${{ needs.resolve.outputs.tool }}-${{ needs.resolve.outputs.version }}-${{ matrix.platform }}-${{ matrix.arch_label }}.pipit-plugin
+            tool-adapters/dist/plugins/pipit-${{ needs.resolve.outputs.tool }}-${{ needs.resolve.outputs.version }}-${{ matrix.platform }}-${{ matrix.arch_label }}.pipit-plugin.sha256
           if-no-files-found: error
+
+  publish:
+    name: Publish independent release
+    if: github.event_name == 'push'
+    needs: [resolve, build]
+    runs-on: ubuntu-latest
+    environment: plugin-release
+    permissions:
+      contents: write
+    steps:
+      - name: Download packaged plugin artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Publish independent release without changing Latest
-        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           make_latest: 'false'
           fail_on_unmatched_files: true
-          name: '${{ steps.plugin.outputs.tool }} plugin ${{ steps.plugin.outputs.version }}'
+          name: '${{ needs.resolve.outputs.tool }} plugin ${{ needs.resolve.outputs.version }}'
           body: |
-            Download only this tool's .pipit-plugin file and import it in Pipit Term → Settings → Plugin Management.
-            This independent release does not contain a Pipit Term application update. See README.md in this repository for supported argument forms and recovery.
+            Download the `.pipit-plugin` package and `.sha256` for your platform, then import the package in Pipit Term → Settings → Plugin Management.
+            This independent release does not contain a Pipit Term application update.
           files: |
-            tool-adapters/dist/plugins/pipit-${{ steps.plugin.outputs.tool }}-${{ steps.plugin.outputs.version }}-windows-x86_64.pipit-plugin
-            tool-adapters/dist/plugins/pipit-${{ steps.plugin.outputs.tool }}-${{ steps.plugin.outputs.version }}-windows-x86_64.pipit-plugin.sha256
+            dist/*.pipit-plugin
+            dist/*.pipit-plugin.sha256
