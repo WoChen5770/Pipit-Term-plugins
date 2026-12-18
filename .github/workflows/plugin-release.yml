@@ -1,0 +1,110 @@
+name: External tool plugin release
+
+on:
+  push:
+    tags:
+      - 'plugin-xshell-v*'
+      - 'plugin-putty-v*'
+      - 'plugin-winscp-v*'
+      - 'plugin-filezilla-v*'
+      - 'plugin-xftp-v*'
+  workflow_dispatch:
+    inputs:
+      tool:
+        description: Plugin tool to build (artifact only, no Release)
+        required: true
+        type: choice
+        options:
+          - xshell
+          - putty
+          - winscp
+          - filezilla
+          - xftp
+      version:
+        description: Semantic version for the artifact build
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    environment: plugin-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'tool-adapters'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Resolve one tool and independent version
+        id: plugin
+        shell: pwsh
+        env:
+          PLUGIN_TAG: ${{ github.ref_name }}
+          PLUGIN_EVENT: ${{ github.event_name }}
+          INPUT_TOOL: ${{ inputs.tool }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $semver = '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if ($env:PLUGIN_EVENT -eq 'workflow_dispatch') {
+            $pluginTool = $env:INPUT_TOOL
+            $pluginVersion = "$env:INPUT_VERSION".Trim()
+            if ($pluginVersion.StartsWith('v')) { $pluginVersion = $pluginVersion.Substring(1) }
+            if ($pluginTool -notin @('xshell', 'putty', 'winscp', 'filezilla', 'xftp')) {
+              throw 'Unsupported plugin tool.'
+            }
+          } else {
+            if ($env:PLUGIN_TAG -notmatch '^plugin-(xshell|putty|winscp|filezilla|xftp)-v(.*)$') {
+              throw 'Invalid plugin release tag.'
+            }
+            $pluginTool = $Matches[1]
+            $pluginVersion = $Matches[2]
+          }
+          if ($pluginVersion -notmatch $semver) { throw 'Invalid plugin semantic version.' }
+          if ($pluginVersion.Length -gt 64) { throw 'Plugin version exceeds the supported size.' }
+          foreach ($pluginPart in (($pluginVersion -split '[-+]')[0] -split '\.')) {
+            $pluginNumber = [UInt64]0
+            if (-not [UInt64]::TryParse($pluginPart, [ref]$pluginNumber)) { throw 'Plugin version number exceeds UInt64.' }
+          }
+          "tool=$pluginTool" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$pluginVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+      - name: Test the independently built launcher library
+        run: cargo test --locked --manifest-path tool-adapters/Cargo.toml --lib
+      - name: Build only the requested plugin
+        shell: pwsh
+        env:
+          PLUGIN_TOOL: ${{ steps.plugin.outputs.tool }}
+          PIPIT_PLUGIN_VERSION: ${{ steps.plugin.outputs.version }}
+        run: cargo build --release --locked --manifest-path tool-adapters/Cargo.toml --target x86_64-pc-windows-msvc --target-dir tool-adapters/target --bin "pipit-$env:PLUGIN_TOOL"
+      - name: Package the independently built plugin
+        shell: pwsh
+        run: ./tool-adapters/scripts/package-plugin.ps1 -Tool '${{ steps.plugin.outputs.tool }}' -Version '${{ steps.plugin.outputs.version }}' -SkipBuild
+      - name: Upload the packaged plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-package
+          path: |
+            tool-adapters/dist/plugins/pipit-${{ steps.plugin.outputs.tool }}-${{ steps.plugin.outputs.version }}-windows-x86_64.pipit-plugin
+            tool-adapters/dist/plugins/pipit-${{ steps.plugin.outputs.tool }}-${{ steps.plugin.outputs.version }}-windows-x86_64.pipit-plugin.sha256
+          if-no-files-found: error
+      - name: Publish independent release without changing Latest
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          make_latest: 'false'
+          fail_on_unmatched_files: true
+          name: '${{ steps.plugin.outputs.tool }} plugin ${{ steps.plugin.outputs.version }}'
+          body: |
+            Download only this tool's .pipit-plugin file and import it in Pipit Term → Settings → Plugin Management.
+            This independent release does not contain a Pipit Term application update. See README.md in this repository for supported argument forms and recovery.
+          files: |
+            tool-adapters/dist/plugins/pipit-${{ steps.plugin.outputs.tool }}-${{ steps.plugin.outputs.version }}-windows-x86_64.pipit-plugin
+            tool-adapters/dist/plugins/pipit-${{ steps.plugin.outputs.tool }}-${{ steps.plugin.outputs.version }}-windows-x86_64.pipit-plugin.sha256

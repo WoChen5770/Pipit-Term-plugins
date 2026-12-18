@@ -1,0 +1,42 @@
+[package]
+name = "pipit-tool-adapters"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+build = "build.rs"
+
+# This package is intentionally outside the main application workspace.
+[workspace]
+
+[dependencies]
+pipit-core = { git = "https://github.com/WoChen5770/Pipit-Term", branch = "main" }
+pipit-plugin-ipc = { git = "https://github.com/WoChen5770/Pipit-Term", branch = "main" }
+tokio = { version = "1.44", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
+zeroize = { version = "1.8", features = ["derive"] }
+
+[build-dependencies]
+embed-resource = "=3.0.12"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_System_Threading"] }
+
+[[bin]]
+name = "pipit-xshell"
+path = "src/bin/xshell.rs"
+
+[[bin]]
+name = "pipit-putty"
+path = "src/bin/putty.rs"
+
+[[bin]]
+name = "pipit-winscp"
+path = "src/bin/winscp.rs"
+
+[[bin]]
+name = "pipit-filezilla"
+path = "src/bin/filezilla.rs"
+
+[[bin]]
+name = "pipit-xftp"
+path = "src/bin/xftp.rs"
