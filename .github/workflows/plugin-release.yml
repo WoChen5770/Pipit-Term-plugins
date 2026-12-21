@@ -87,6 +87,12 @@ jobs:
             arch_label: arm64
             architecture: aarch64
             target: aarch64-apple-darwin
+          - name: macOS x86_64
+            os: macos-15
+            platform: macos
+            arch_label: x86_64
+            architecture: x86_64
+            target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
