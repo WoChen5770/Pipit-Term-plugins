@@ -453,8 +453,8 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pipit-core"
-version = "0.1.1"
-source = "git+https://github.com/WoChen5770/Pipit-Term?branch=main#ea47250d9ff54fade78a132a3a07493eaceb4312"
+version = "0.3.1"
+source = "git+https://github.com/WoChen5770/Pipit-Term?branch=main#ad5b3ec5c1f0c449abb74629a4a5d4329a0d3f8b"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -479,10 +479,11 @@ dependencies = [
 
 [[package]]
 name = "pipit-plugin-ipc"
-version = "0.1.1"
-source = "git+https://github.com/WoChen5770/Pipit-Term?branch=main#ea47250d9ff54fade78a132a3a07493eaceb4312"
+version = "0.3.1"
+source = "git+https://github.com/WoChen5770/Pipit-Term?branch=main#ad5b3ec5c1f0c449abb74629a4a5d4329a0d3f8b"
 dependencies = [
  "hex",
+ "libc",
  "pipit-core",
  "serde",
  "serde_json",

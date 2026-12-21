@@ -1,16 +1,18 @@
 //! Strict client arguments live only in these independently built processes.
 
 pub mod args;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(windows)]
 mod windows;
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 use std::path::Path;
 
 use pipit_core::external_tools::{ToolId, ToolResultCode};
 #[cfg(test)]
 use pipit_plugin_ipc::APP_EXECUTABLE_NAME;
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 use pipit_plugin_ipc::{
     HandoffError, ToolLayout, read_plugin_state, tool_layout_from_executable,
 };
@@ -18,7 +20,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 /// Validate the fixed installation layout and enabled state before any local
 /// connection or cold start. Unreadable state is never treated as enabled.
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 pub(crate) fn validate_plugin_state(
     tool: ToolId,
     executable: &Path,
@@ -55,7 +57,7 @@ pub fn run(tool: ToolId) -> i32 {
             return ToolResultCode::InvalidRequest.exit_code();
         }
     };
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let runtime = match tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
@@ -68,9 +70,11 @@ pub fn run(tool: ToolId) -> i32 {
                 return ToolResultCode::DeliveryFailed.exit_code();
             }
         };
-        // block_on polls this future on the calling thread. The Windows mutex
-        // guard is intentionally !Send and must not be moved to a spawned task.
-        match runtime.block_on(windows::handoff(request)) {
+        #[cfg(windows)]
+        let outcome = runtime.block_on(windows::handoff(request));
+        #[cfg(target_os = "macos")]
+        let outcome = runtime.block_on(macos::handoff(request));
+        match outcome {
             Ok(result) => {
                 if result.code != ToolResultCode::Completed {
                     eprintln!("{}", result.code.message());
@@ -83,7 +87,7 @@ pub fn run(tool: ToolId) -> i32 {
             }
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         drop(request);
         eprintln!("The external tool adapter runtime is not available in this build.");
