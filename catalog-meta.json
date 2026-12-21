@@ -1,0 +1,62 @@
+{
+  "xshell": {
+    "kind": "tool-adapter",
+    "purpose": "ssh",
+    "name": {
+      "en": "Xshell",
+      "zh": "Xshell"
+    },
+    "summary": {
+      "en": "Forward bastion Xshell SSH launches to Pipit Term.",
+      "zh": "接管堡垒机 Xshell SSH 启动参数并交由 Pipit Term 打开。"
+    }
+  },
+  "putty": {
+    "kind": "tool-adapter",
+    "purpose": "ssh",
+    "name": {
+      "en": "PuTTY",
+      "zh": "PuTTY"
+    },
+    "summary": {
+      "en": "Forward bastion PuTTY SSH launches to Pipit Term.",
+      "zh": "接管堡垒机 PuTTY SSH 启动参数并交由 Pipit Term 打开。"
+    }
+  },
+  "winscp": {
+    "kind": "tool-adapter",
+    "purpose": "sftp",
+    "name": {
+      "en": "WinSCP",
+      "zh": "WinSCP"
+    },
+    "summary": {
+      "en": "Forward bastion WinSCP SFTP launches to Pipit Term.",
+      "zh": "接管堡垒机 WinSCP SFTP 启动参数并交由 Pipit Term 打开。"
+    }
+  },
+  "filezilla": {
+    "kind": "tool-adapter",
+    "purpose": "sftp",
+    "name": {
+      "en": "FileZilla",
+      "zh": "FileZilla"
+    },
+    "summary": {
+      "en": "Forward bastion FileZilla SFTP launches to Pipit Term.",
+      "zh": "接管堡垒机 FileZilla SFTP 启动参数并交由 Pipit Term 打开。"
+    }
+  },
+  "xftp": {
+    "kind": "tool-adapter",
+    "purpose": "sftp",
+    "name": {
+      "en": "Xftp",
+      "zh": "Xftp"
+    },
+    "summary": {
+      "en": "Forward bastion Xftp SFTP launches to Pipit Term.",
+      "zh": "接管堡垒机 Xftp SFTP 启动参数并交由 Pipit Term 打开。"
+    }
+  }
+}

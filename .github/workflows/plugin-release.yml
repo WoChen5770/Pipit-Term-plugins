@@ -172,3 +172,44 @@ jobs:
           files: |
             dist/*.pipit-plugin
             dist/*.pipit-plugin.sha256
+
+  publish-registry:
+    name: Rebuild and publish plugin registry
+    if: github.event_name == 'push'
+    needs: [resolve, publish]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: plugin-registry
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Build registry.json from published releases
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/build-registry.py --repo "$GITHUB_REPOSITORY" --meta catalog-meta.json --output registry.json
+
+      - name: Publish registry.json to rolling registry release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: registry
+          name: Plugin registry
+          make_latest: 'false'
+          fail_on_unmatched_files: true
+          body: |
+            Static online plugin registry index for Pipit Term (`registry.json`).
+            Generated automatically from published `plugin-<tool>-v<version>` releases.
+            This release does not contain a Pipit Term application update.
+          files: |
+            registry.json

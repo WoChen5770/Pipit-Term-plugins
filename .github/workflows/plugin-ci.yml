@@ -4,10 +4,14 @@ on:
   push:
     paths:
       - 'tool-adapters/**'
+      - 'scripts/**'
+      - 'catalog-meta.json'
       - '.github/workflows/**'
   pull_request:
     paths:
       - 'tool-adapters/**'
+      - 'scripts/**'
+      - 'catalog-meta.json'
       - '.github/workflows/**'
 
 permissions:
@@ -77,3 +81,18 @@ jobs:
 
       - name: Run distribution contract tests
         run: python -m unittest discover -s tool-adapters/scripts/tests -p "test_*.py"
+
+  registry:
+    name: Test plugin registry builder
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Run registry builder unit tests
+        run: python3 -m unittest discover -s scripts/tests -p "test_*.py" -v
