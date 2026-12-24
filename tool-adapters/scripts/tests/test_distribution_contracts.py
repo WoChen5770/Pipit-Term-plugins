@@ -231,7 +231,8 @@ class PluginDistributionContracts(unittest.TestCase):
         self.assertIn('pipit-plugin-ipc = { git = "https://github.com/WoChen5770/Pipit-Term", branch = "main" }', CARGO)
         for tool in TOOLS:
             self.assertIn(f'name = "pipit-{tool}"', CARGO)
-            self.assertTrue((PLUGIN_ROOT / "src/bin" / f"{tool}.rs").is_file())
+            source = (PLUGIN_ROOT / "src/bin" / f"{tool}.rs").read_text(encoding="utf-8-sig")
+            self.assertIn('#![cfg_attr(windows, windows_subsystem = "windows")]', source)
 
     def test_generated_manifest_fields_and_package_layout(self):
         fields = {"format_version", "tool_id", "version", "purpose", "executable"}

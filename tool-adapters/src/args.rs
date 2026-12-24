@@ -2,7 +2,7 @@
 //! sessions, execute commands, resolve names, or fall back to another protocol.
 
 use std::fmt;
-use std::net::Ipv6Addr;
+use std::net::{Ipv4Addr, Ipv6Addr};
 
 use pipit_core::external_tools::{
     ExternalToolRequest, ExternalToolValidationError, MAX_REQUEST_BYTES, TemporaryCredential,
@@ -285,10 +285,17 @@ fn parse_authority(authority: &str, decode_userinfo: bool) -> Result<ParsedTarge
     {
         return Err(ArgError::InvalidEndpoint);
     }
-    let (userinfo, host_port) = match authority.split_once('@') {
-        Some((userinfo, host_port)) if !host_port.contains('@') => (Some(userinfo), host_port),
-        Some(_) => return Err(ArgError::InvalidEndpoint),
-        None => (None, authority),
+    let (userinfo, host_port) = if decode_userinfo {
+        match authority.rsplit_once('@') {
+            Some((userinfo, host_port)) => (Some(userinfo), host_port),
+            None => (None, authority),
+        }
+    } else {
+        match authority.split_once('@') {
+            Some((userinfo, host_port)) if !host_port.contains('@') => (Some(userinfo), host_port),
+            Some(_) => return Err(ArgError::InvalidEndpoint),
+            None => (None, authority),
+        }
     };
     let (hostname, port, explicit_port) = parse_host_port(host_port)?;
     let (username, credential) = match userinfo {
@@ -298,6 +305,11 @@ fn parse_authority(authority: &str, decode_userinfo: bool) -> Result<ParsedTarge
                 .map_or((userinfo, None), |(username, password)| {
                     (username, Some(password))
                 });
+            // Allow bastion usernames containing `@` (e.g. `user@target_by_op:pass@gateway`),
+            // while still rejecting ambiguous raw `@` inside the password field.
+            if password.is_some_and(|raw| raw.contains('@')) {
+                return Err(ArgError::InvalidEndpoint);
+            }
             if username.is_empty() {
                 return Err(ArgError::InvalidUsername);
             }
@@ -338,9 +350,9 @@ fn parse_host_port(host_port: &str) -> Result<(String, u16, bool), ArgError> {
     }
     if let Some(bracketed) = host_port.strip_prefix('[') {
         let (hostname, suffix) = bracketed.split_once(']').ok_or(ArgError::InvalidEndpoint)?;
-        hostname
-            .parse::<Ipv6Addr>()
-            .map_err(|_| ArgError::InvalidEndpoint)?;
+        if hostname.parse::<Ipv6Addr>().is_err() && hostname.parse::<Ipv4Addr>().is_err() {
+            return Err(ArgError::InvalidEndpoint);
+        }
         let (port, explicit) = if suffix.is_empty() {
             (22, false)
         } else {
@@ -524,6 +536,38 @@ mod tests {
             assert_eq!(request.username, "ops");
             assert_eq!(request.credential.unwrap().expose(), "mock@ticket");
         }
+    }
+
+    #[test]
+    fn bastion_sftp_urls_allow_at_in_username_and_bracketed_ipv4() {
+        for tool in [ToolId::Filezilla, ToolId::Winscp, ToolId::Xftp] {
+            let request = parse(
+                tool,
+                &["sftp://dev@192.0.2.10_by_ops:SS:mocktoken@[198.51.100.5]:18000"],
+            )
+            .unwrap();
+            assert_eq!(request.protocol, ToolProtocol::Sftp);
+            assert_eq!(request.hostname, "198.51.100.5");
+            assert_eq!(request.port, 18000);
+            assert_eq!(request.username, "dev@192.0.2.10_by_ops");
+            assert_eq!(request.credential.unwrap().expose(), "SS:mocktoken");
+        }
+        // Raw `@` inside the password field remains rejected as ambiguous.
+        assert_eq!(
+            parse(ToolId::Filezilla, &["sftp://dev:mock@else@[198.51.100.5]:22"]),
+            Err(ArgError::InvalidEndpoint)
+        );
+        // Non-IP content inside brackets remains rejected.
+        assert_eq!(
+            parse(ToolId::Filezilla, &["sftp://dev:mock@[not-an-ip]:22"]),
+            Err(ArgError::InvalidEndpoint)
+        );
+        // Bracketed IPv4 without explicit port defaults to 22.
+        let request = parse(ToolId::Winscp, &["sftp://dev@192.0.2.10@[198.51.100.5]"]).unwrap();
+        assert_eq!(request.hostname, "198.51.100.5");
+        assert_eq!(request.port, 22);
+        assert_eq!(request.username, "dev@192.0.2.10");
+        assert!(request.credential.is_none());
     }
 
     #[test]
