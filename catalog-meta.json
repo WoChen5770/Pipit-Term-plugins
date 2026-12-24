@@ -58,5 +58,17 @@
       "en": "Forward bastion Xftp SFTP launches to Pipit Term.",
       "zh": "接管堡垒机 Xftp SFTP 启动参数并交由 Pipit Term 打开。"
     }
+  },
+  "securecrt": {
+    "kind": "tool-adapter",
+    "purpose": "ssh",
+    "name": {
+      "en": "SecureCRT",
+      "zh": "SecureCRT"
+    },
+    "summary": {
+      "en": "Forward bastion SecureCRT SSH launches to Pipit Term.",
+      "zh": "接管堡垒机 SecureCRT SSH 启动参数并交由 Pipit Term 打开。"
+    }
   }
 }

@@ -4,12 +4,13 @@ use std::path::PathBuf;
 
 const VERSION_ENV: &str = "PIPIT_PLUGIN_VERSION";
 const DEFAULT_VERSION: &str = "0.1.0";
-const TARGETS: [(&str, &str); 5] = [
+const TARGETS: [(&str, &str); 6] = [
     ("pipit-xshell", "xshell"),
     ("pipit-putty", "putty"),
     ("pipit-winscp", "winscp"),
     ("pipit-filezilla", "filezilla"),
     ("pipit-xftp", "xftp"),
+    ("pipit-securecrt", "securecrt"),
 ];
 
 fn main() {

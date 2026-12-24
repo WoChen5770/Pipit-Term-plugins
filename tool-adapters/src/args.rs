@@ -73,6 +73,7 @@ pub fn parse_args_at(
     let (target, display_name) = match tool {
         ToolId::Xshell => parse_xshell(args)?,
         ToolId::Putty => (parse_putty(args)?, None),
+        ToolId::Securecrt => parse_securecrt(args)?,
         ToolId::Winscp | ToolId::Filezilla => (parse_file_url(args, false)?, None),
         ToolId::Xftp => (parse_file_url(args, true)?, None),
     };
@@ -237,6 +238,99 @@ fn parse_putty(args: &[String]) -> Result<ParsedTarget, ArgError> {
         target.credential = Some(TemporaryCredential::password(password.to_owned()));
     }
     Ok(target)
+}
+
+fn parse_securecrt(args: &[String]) -> Result<(ParsedTarget, Option<String>), ArgError> {
+    let mut target = None;
+    let mut port = None;
+    let mut username = None;
+    let mut password = None;
+    let mut display_name = None;
+    let mut ssh2_flag = false;
+    let mut tab_flag = false;
+    let mut index = 0;
+    while index < args.len() {
+        let current = args[index].as_str();
+        match current.to_ascii_uppercase().as_str() {
+            "/T" => {
+                if tab_flag {
+                    return Err(ArgError::DuplicateArgument);
+                }
+                tab_flag = true;
+            }
+            "/SSH2" => {
+                if ssh2_flag {
+                    return Err(ArgError::DuplicateArgument);
+                }
+                ssh2_flag = true;
+            }
+            "/N" => {
+                if display_name.is_some() {
+                    return Err(ArgError::DuplicateArgument);
+                }
+                let value = option_value(args, &mut index)?;
+                if value.is_empty() || value.len() > 256 || value.trim() != value {
+                    return Err(ArgError::InvalidDisplayName);
+                }
+                display_name = Some(value.to_owned());
+            }
+            "/P" => {
+                if port.is_some() {
+                    return Err(ArgError::DuplicateArgument);
+                }
+                port = Some(parse_port(option_value(args, &mut index)?)?);
+            }
+            "/L" => {
+                if username.is_some() {
+                    return Err(ArgError::DuplicateArgument);
+                }
+                let value = option_value(args, &mut index)?;
+                if value.is_empty() || value.starts_with(['-', '/']) {
+                    return Err(ArgError::InvalidUsername);
+                }
+                username = Some(value);
+            }
+            "/PASSWORD" => {
+                if password.is_some() {
+                    return Err(ArgError::DuplicateArgument);
+                }
+                password = Some(option_value(args, &mut index)?);
+            }
+            _ if !current.starts_with(['-', '/']) => {
+                if target.is_some() {
+                    return Err(ArgError::UnsupportedArgument);
+                }
+                target = Some(current);
+            }
+            _ => return Err(ArgError::UnsupportedArgument),
+        }
+        index += 1;
+    }
+    let target = target.ok_or(ArgError::EmptyInput)?;
+    let mut target = if target.contains("://") {
+        parse_url(target, ToolProtocol::Ssh)?
+    } else {
+        parse_authority(target, false)?
+    };
+    if let Some(port) = port {
+        if target.explicit_port && target.port != port {
+            return Err(ArgError::ConflictingArgument);
+        }
+        target.port = port;
+    }
+    if let Some(username) = username {
+        if target.explicit_username && target.username != username {
+            return Err(ArgError::ConflictingArgument);
+        }
+        target.username = username.to_owned();
+    }
+    if let Some(password) = password {
+        if target.credential.is_some() {
+            return Err(ArgError::ConflictingArgument);
+        }
+        target.credential = Some(TemporaryCredential::password(password.to_owned()));
+    }
+    Ok((target, display_name))
 }
 
 fn parse_file_url(args: &[String], xftp: bool) -> Result<ParsedTarget, ArgError> {
@@ -446,6 +540,56 @@ mod tests {
 
     fn parse(tool: ToolId, values: &[&str]) -> Result<ExternalToolRequest, ArgError> {
         parse_args_at(tool, &args(values), 1_000_000)
+    }
+
+    #[test]
+    fn securecrt_accepts_ssh2_options_and_rejects_scripts_or_saved_sessions() {
+        let request = parse(
+            ToolId::Securecrt,
+            &[
+                "/T",
+                "/N",
+                "prod-gw",
+                "/SSH2",
+                "/L",
+                "ops",
+                "/P",
+                "2222",
+                "/PASSWORD",
+                "SS:mock%20secret",
+                "gw.example",
+            ],
+        )
+        .unwrap();
+        assert_eq!(request.protocol, ToolProtocol::Ssh);
+        assert_eq!(request.display_name, "prod-gw");
+        assert_eq!(request.hostname, "gw.example");
+        assert_eq!(request.port, 2222);
+        assert_eq!(request.username, "ops");
+        assert_eq!(request.credential.unwrap().expose(), "SS:mock%20secret");
+
+        let lower = parse(
+            ToolId::Securecrt,
+            &["/t", "/ssh2", "/l", "ops", "/p", "2200", "[2001:db8::7]"],
+        )
+        .unwrap();
+        assert_eq!(lower.hostname, "2001:db8::7");
+        assert_eq!(lower.port, 2200);
+        assert_eq!(lower.username, "ops");
+        assert!(lower.credential.is_none());
+
+        for arguments in [
+            vec!["/S", "saved-session"],
+            vec!["/SCRIPT", "run.py", "gw.example"],
+            vec!["/TELNET", "gw.example"],
+            vec!["/LOG", "session.log", "gw.example"],
+            vec!["/ACCEPTHOSTKEYS", "gw.example"],
+            vec!["/SSH2", "gw.example:2222", "/P", "2200"],
+            vec!["/SSH2", "ops@gw.example", "/L", "other"],
+            vec!["/SSH2", "ssh://ops:one@gw.example", "/PASSWORD", "two"],
+        ] {
+            assert!(parse(ToolId::Securecrt, &arguments).is_err());
+        }
     }
 
     #[test]

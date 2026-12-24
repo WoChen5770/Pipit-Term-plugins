@@ -25,7 +25,7 @@ DEFAULT_REPO = "WoChen5770/Pipit-Term-plugins"
 DEFAULT_USER_AGENT = "pipit-term-plugins-registry-builder"
 UINT64_MAX = (1 << 64) - 1
 
-TOOL_ORDER = ("xshell", "putty", "winscp", "filezilla", "xftp")
+TOOL_ORDER = ("xshell", "putty", "winscp", "filezilla", "xftp", "securecrt")
 VALID_PURPOSES = ("ssh", "sftp")
 ARCH_MAP = {
     "x86_64": "x86_64",

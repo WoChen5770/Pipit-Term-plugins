@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('xshell', 'putty', 'winscp', 'filezilla', 'xftp')][string]$Tool,
+    [Parameter(Mandatory)][ValidateSet('xshell', 'putty', 'winscp', 'filezilla', 'xftp', 'securecrt')][string]$Tool,
     [Parameter(Mandatory)][string]$Version,
     [ValidateSet('x86_64', 'aarch64')][string]$Architecture = 'x86_64',
     [switch]$SkipBuild,

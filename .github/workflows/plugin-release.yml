@@ -8,6 +8,7 @@ on:
       - 'plugin-winscp-v*'
       - 'plugin-filezilla-v*'
       - 'plugin-xftp-v*'
+      - 'plugin-securecrt-v*'
   workflow_dispatch:
     inputs:
       tool:
@@ -20,6 +21,7 @@ on:
           - winscp
           - filezilla
           - xftp
+          - securecrt
       version:
         description: Semantic version for the artifact build
         required: true
@@ -49,11 +51,11 @@ jobs:
             $pluginTool = $env:INPUT_TOOL
             $pluginVersion = "$env:INPUT_VERSION".Trim()
             if ($pluginVersion.StartsWith('v')) { $pluginVersion = $pluginVersion.Substring(1) }
-            if ($pluginTool -notin @('xshell', 'putty', 'winscp', 'filezilla', 'xftp')) {
+            if ($pluginTool -notin @('xshell', 'putty', 'winscp', 'filezilla', 'xftp', 'securecrt')) {
               throw 'Unsupported plugin tool.'
             }
           } else {
-            if ($env:PLUGIN_TAG -notmatch '^plugin-(xshell|putty|winscp|filezilla|xftp)-v(.*)$') {
+            if ($env:PLUGIN_TAG -notmatch '^plugin-(xshell|putty|winscp|filezilla|xftp|securecrt)-v(.*)$') {
               throw 'Invalid plugin release tag.'
             }
             $pluginTool = $Matches[1]

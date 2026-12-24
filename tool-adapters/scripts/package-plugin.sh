@@ -37,7 +37,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$TOOL" in
-    xshell|putty|winscp|filezilla|xftp) ;;
+    xshell|putty|winscp|filezilla|xftp|securecrt) ;;
     *)
         echo "Invalid or missing plugin tool." >&2
         exit 2

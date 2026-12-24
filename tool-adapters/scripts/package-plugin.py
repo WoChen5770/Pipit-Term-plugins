@@ -23,6 +23,7 @@ TOOLS = {
     "winscp": "sftp",
     "filezilla": "sftp",
     "xftp": "sftp",
+    "securecrt": "ssh",
 }
 PLATFORMS = ("windows", "macos")
 ARCHITECTURES = ("x86_64", "aarch64")

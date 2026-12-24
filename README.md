@@ -4,7 +4,7 @@ Pipit Term 的独立插件仓库。主程序仓库：<https://github.com/WoChen5
 
 ## 目录
 
-- `tool-adapters/`：Xshell、PuTTY、WinSCP、FileZilla、Xftp 适配器（Windows x86_64 / macOS arm64）
+- `tool-adapters/`：Xshell、PuTTY、SecureCRT、WinSCP、FileZilla、Xftp 适配器（Windows x86_64 / macOS arm64）
 - `catalog-meta.json`：五款适配器的静态展示元数据（中英文名称、简介、协议分类与插件类型）
 - `scripts/build-registry.py`：仅依赖 Python 3 标准库的在线索引生成脚本（扫描正式 `plugin-<tool>-v<version>` Release 并生成 `registry.json`）
 

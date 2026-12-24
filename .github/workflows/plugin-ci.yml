@@ -64,7 +64,7 @@ jobs:
           PIPIT_PLUGIN_VERSION: 0.0.0-ci
         run: |
           cargo build --release --locked --manifest-path tool-adapters/Cargo.toml --target ${{ matrix.target }} --target-dir tool-adapters/target --bins
-          foreach ($pluginTool in 'xshell', 'putty', 'winscp', 'filezilla', 'xftp') {
+          foreach ($pluginTool in 'xshell', 'putty', 'winscp', 'filezilla', 'xftp', 'securecrt') {
             ./tool-adapters/scripts/package-plugin.ps1 -Tool $pluginTool -Version '0.0.0-ci' -Architecture x86_64 -SkipBuild
           }
 
@@ -75,7 +75,7 @@ jobs:
           PIPIT_PLUGIN_VERSION: 0.0.0-ci
         run: |
           cargo build --release --locked --manifest-path tool-adapters/Cargo.toml --target ${{ matrix.target }} --target-dir tool-adapters/target --bins
-          for pluginTool in xshell putty winscp filezilla xftp; do
+          for pluginTool in xshell putty winscp filezilla xftp securecrt; do
             bash tool-adapters/scripts/package-plugin.sh --tool "$pluginTool" --version '0.0.0-ci' --architecture '${{ matrix.architecture }}' --skip-build
           done
 

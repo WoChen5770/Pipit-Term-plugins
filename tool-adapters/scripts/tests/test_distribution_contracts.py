@@ -24,7 +24,7 @@ PACKAGE_PLUGIN = (PLUGIN_ROOT / "scripts/package-plugin.ps1").read_text(encoding
 PACKAGE_PLUGIN_SH = (PLUGIN_ROOT / "scripts/package-plugin.sh").read_text(encoding="utf-8-sig")
 PACKAGE_PLUGIN_PY = (PLUGIN_ROOT / "scripts/package-plugin.py").read_text(encoding="utf-8-sig")
 CARGO = (PLUGIN_ROOT / "Cargo.toml").read_text(encoding="utf-8-sig")
-TOOLS = ("xshell", "putty", "winscp", "filezilla", "xftp")
+TOOLS = ("xshell", "putty", "winscp", "filezilla", "xftp", "securecrt")
 SPEC = importlib.util.spec_from_file_location("plugin_package", PLUGIN_ROOT / "scripts/package-plugin.py")
 package_plugin = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(package_plugin)
@@ -248,7 +248,7 @@ class PluginDistributionContracts(unittest.TestCase):
                     manifest = json.loads(archive.read("manifest.json"))
                     self.assertEqual(set(manifest), fields)
                     self.assertEqual(manifest["tool_id"], tool)
-                    self.assertEqual(manifest["purpose"], "ssh" if tool in TOOLS[:2] else "sftp")
+                    self.assertEqual(manifest["purpose"], "ssh" if tool in ("xshell", "putty", "securecrt") else "sftp")
                     self.assertEqual(manifest["executable"], f"pipit-{tool}.exe")
                 self.assertTrue(output.with_name(output.name + ".sha256").exists())
 

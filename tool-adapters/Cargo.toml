@@ -40,3 +40,7 @@ path = "src/bin/filezilla.rs"
 [[bin]]
 name = "pipit-xftp"
 path = "src/bin/xftp.rs"
+
+[[bin]]
+name = "pipit-securecrt"
+path = "src/bin/securecrt.rs"
