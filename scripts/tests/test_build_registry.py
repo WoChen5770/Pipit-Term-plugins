@@ -196,6 +196,53 @@ class BuildRegistryTests(unittest.TestCase):
         self.assertEqual(after_map["putty"]["targets"]["windows-x86_64"]["sha256"], make_digest("a"))
         self.assertEqual(after_map["xshell"], before_map["xshell"])
 
+    def test_mixed_patch_versions_remain_independent_for_all_tools(self) -> None:
+        versions = {
+            "xshell": "0.0.1",
+            "putty": "0.0.1",
+            "winscp": "0.0.2",
+            "filezilla": "0.0.2",
+            "xftp": "0.0.2",
+            "securecrt": "0.0.1",
+        }
+        releases = []
+        sha_map = {}
+        for tool, version in versions.items():
+            for patch_version in range(1, int(version.rsplit(".", 1)[1]) + 1):
+                release, checksums = make_release(
+                    tool,
+                    f"0.0.{patch_version}",
+                    targets=(
+                        ("windows", "x86_64", 1000, make_digest("a")),
+                        ("macos", "arm64", 1000, make_digest("b")),
+                        ("macos", "x86_64", 1000, make_digest("c")),
+                    ),
+                )
+                releases.append(release)
+                sha_map.update(checksums)
+
+        registry = build_registry.build_registry(
+            releases,
+            self.meta,
+            build_registry._make_local_sha256_reader(sha_map),
+            generated_at="2026-12-24T13:00:00Z",
+        )
+
+        self.assertEqual(
+            {plugin["id"]: plugin["version"] for plugin in registry["plugins"]},
+            versions,
+        )
+        for plugin in registry["plugins"]:
+            with self.subTest(tool=plugin["id"]):
+                tag = f"plugin-{plugin['id']}-v{versions[plugin['id']]}"
+                self.assertEqual(plugin["release_tag"], tag)
+                self.assertEqual(
+                    set(plugin["targets"]),
+                    {"windows-x86_64", "macos-aarch64", "macos-x86_64"},
+                )
+                for target in plugin["targets"].values():
+                    self.assertIn(f"/releases/download/{tag}/", target["url"])
+
     def test_ignores_drafts_prereleases_non_plugin_tags_and_incomplete_assets(self) -> None:
         r_valid, s_valid = make_release(
             "putty",

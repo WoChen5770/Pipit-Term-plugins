@@ -97,8 +97,10 @@ class PluginDistributionContracts(unittest.TestCase):
         self.assertIn("--target-dir tool-adapters/target", PLUGIN_WORKFLOW)
         self.assertIn("./tool-adapters/scripts/package-plugin.ps1", PLUGIN_WORKFLOW)
         self.assertIn("tool-adapters/scripts/package-plugin.sh", PLUGIN_WORKFLOW)
-        self.assertIn("macos-15", PLUGIN_WORKFLOW)
+        self.assertEqual(PLUGIN_WORKFLOW.count("os: macos-15-intel"), 2)
+        self.assertNotRegex(PLUGIN_WORKFLOW, r"(?m)^\s*os: macos-15\s*$")
         self.assertIn("aarch64-apple-darwin", PLUGIN_WORKFLOW)
+        self.assertIn("x86_64-apple-darwin", PLUGIN_WORKFLOW)
         self.assertIn("actions/download-artifact@v4", PLUGIN_WORKFLOW)
         self.assertIn("tool-adapters/dist/plugins/", PLUGIN_WORKFLOW)
         self.assertIn(".pipit-plugin", PLUGIN_WORKFLOW)
@@ -111,13 +113,14 @@ class PluginDistributionContracts(unittest.TestCase):
         self.assertIn("Plugin Management", PLUGIN_WORKFLOW)
         self.assertNotIn("External tool compatibility", PLUGIN_WORKFLOW)
 
-    def test_plugin_ci_builds_all_five_adapters_from_the_plugin_subdirectory(self):
+    def test_plugin_ci_builds_all_adapters_from_the_plugin_subdirectory(self):
         for path in ("tool-adapters/**", ".github/workflows/**"):
             self.assertGreaterEqual(PLUGIN_CI.count(path), 2, path)
         self.assertIn("cargo test --locked --manifest-path tool-adapters/Cargo.toml --lib", PLUGIN_CI)
         self.assertIn("--bins", PLUGIN_CI)
         self.assertIn("PIPIT_PLUGIN_VERSION: 0.0.0-ci", PLUGIN_CI)
-        self.assertIn("macos-15", PLUGIN_CI)
+        self.assertIn("os: macos-15-intel", PLUGIN_CI)
+        self.assertNotRegex(PLUGIN_CI, r"(?m)^\s*os: macos-15\s*$")
         self.assertIn("aarch64-apple-darwin", PLUGIN_CI)
         self.assertIn("bash tool-adapters/scripts/package-plugin.sh", PLUGIN_CI)
         for tool in TOOLS:

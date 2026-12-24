@@ -20,6 +20,12 @@ bash tool-adapters/scripts/package-plugin.sh --tool putty --version 1.2.3
 
 产物位于 `tool-adapters/dist/plugins/`。推送 `plugin-<tool>-v<version>` 标签触发发布；手动触发只构建 Artifact。CI 见 `.github/workflows/plugin-ci.yml`。
 
+每款插件独立维护版本，发布时从对应标签读取版本，不使用 `tool-adapters/Cargo.toml` 的包版本统一替代。例如 `plugin-xshell-v0.0.1` 与 `plugin-xftp-v0.0.2` 可以同时存在。
+
+macOS CI 和发布构建使用 `macos-15-intel` runner，通过显式 Rust target 构建 arm64（`aarch64-apple-darwin`）和 x86_64（`x86_64-apple-darwin`）产物，避免依赖容量受限的托管 ARM runner。普通 CI 验证 arm64，发布任务构建两个架构。
+
+若旧标签的任务因 runner 容量不足失败，可在原运行页面选择 **Re-run failed jobs**，保持该插件原有版本。重跑仍使用原提交的 workflow；上述 runner 调整仅对包含修复的新提交生效。
+
 ## 在线插件索引（`registry.json`）
 
 仓库通过固定非 Latest GitHub Release（标签 `registry`）托管静态索引文件：

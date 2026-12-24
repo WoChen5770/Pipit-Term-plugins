@@ -30,7 +30,7 @@ jobs:
             architecture: x86_64
             target: x86_64-pc-windows-msvc
           - name: macOS arm64
-            os: macos-15
+            os: macos-15-intel
             platform: macos
             architecture: aarch64
             target: aarch64-apple-darwin
@@ -57,7 +57,7 @@ jobs:
       - name: Test the independent launcher library
         run: cargo test --locked --manifest-path tool-adapters/Cargo.toml --lib
 
-      - name: Build and package all five Windows adapters
+      - name: Build and package all Windows adapters
         if: matrix.platform == 'windows'
         shell: pwsh
         env:
@@ -68,7 +68,7 @@ jobs:
             ./tool-adapters/scripts/package-plugin.ps1 -Tool $pluginTool -Version '0.0.0-ci' -Architecture x86_64 -SkipBuild
           }
 
-      - name: Build and package all five macOS adapters
+      - name: Build and package all macOS adapters
         if: matrix.platform == 'macos'
         shell: bash
         env:
